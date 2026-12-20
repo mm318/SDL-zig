@@ -52,5 +52,12 @@ and cross-origin isolation. Single-threaded applications should pass
 ```sh
 zig build -Doptimize=fast
 zig build -Dtarget=wasm32-emscripten -Doptimize=fast \
+  -Dcpu=baseline+atomics+bulk_memory \
   -Demscripten_include=/path/to/emsdk/upstream/emscripten/cache/sysroot/include
+```
+
+Run the audio conversion regression without an audio device:
+
+```sh
+zig build test-audio -Doptimize=fast
 ```

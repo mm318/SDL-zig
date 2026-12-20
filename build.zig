@@ -25,7 +25,9 @@ pub fn build(b: *std.Build) void {
     });
 
     const sdl_include_path = b.path("include");
-    lib.root_module.addCSourceFiles(.{ .files = &generic_src_files });
+    // SDL's in-place PCM converters alias integer and float views of a buffer.
+    // Match upstream's C flags so optimized scalar conversions remain correct.
+    lib.root_module.addCSourceFiles(.{ .files = &generic_src_files, .flags = &.{"-fno-strict-aliasing"} });
     lib.root_module.addCMacro("SDL_USE_BUILTIN_OPENGL_DEFINITIONS", "1");
     lib.root_module.addCMacro("HAVE_GCC_ATOMICS", "1");
     lib.root_module.addCMacro("HAVE_GCC_SYNC_LOCK_TEST_AND_SET", "1");
@@ -132,6 +134,22 @@ pub fn build(b: *std.Build) void {
         bindings.addSystemIncludePath(include);
     }
     _ = bindings.addModule("sdl");
+
+    if (t.os.tag != .emscripten) {
+        const check = b.addExecutable(.{
+            .name = "audio-conversion-test",
+            .root_module = b.createModule(.{
+                .target = target,
+                .optimize = .fast,
+                .link_libc = true,
+            }),
+        });
+        check.root_module.addCSourceFile(.{ .file = b.path("tests/audio_conversion.c") });
+        check.root_module.addIncludePath(lib.getEmittedIncludeTree().path(b, "SDL2"));
+        check.root_module.linkLibrary(lib);
+        const run = b.addRunArtifact(check);
+        b.step("test-audio", "Check in-place PCM conversion and audio streams").dependOn(&run.step);
+    }
 }
 
 const generic_src_files = [_][]const u8{
